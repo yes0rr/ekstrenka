@@ -389,7 +389,18 @@
       btn.textContent = t('Результат сохранён');
       btn.disabled = true;
     } catch (error) {
-      alert(error.message);
+      /* сеть/сервер подвели — но результат мог сохраниться: показываем разбор из истории */
+      await loadHistory();
+      const saved = (state.history || []).find(function (row) { return row.id === state.run.run_id; });
+      if (saved) {
+        state.finished = true;
+        showResult(saved);
+        btn.textContent = t('Результат сохранён');
+        btn.disabled = true;
+        return;
+      }
+      const offline = /fetch|network|timeout/i.test(error.message || '');
+      alert(offline ? t('Сервер не ответил. Ответы сохранены — нажмите «Завершить» ещё раз.') : error.message);
       btn.textContent = t('Завершить и увидеть разбор');
       btn.disabled = false;
     }
@@ -437,6 +448,7 @@
     try {
       const data = await api('/api/video-quiz/results');
       const items = data.items || [];
+      state.history = items;                 /* пригодится, если «завершить» не ответил */
       const panel = document.getElementById('historyPanel');
       const list = document.getElementById('historyList');
       if (!items.length) { panel.hidden = true; return; }

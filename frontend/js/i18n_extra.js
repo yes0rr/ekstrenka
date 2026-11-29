@@ -265,5 +265,7 @@
       ["^(\\d+) вопросов$", "$1 questions"],
       ["^максимум (\\d+) баллов$", "maximum $1 points"]
     ]
-  };
+  ,
+    "Сервер не ответил. Ответы сохранены — нажмите «Завершить» ещё раз.": "The server did not answer. Your answers are saved — press Finish once more."
+};
 })();
