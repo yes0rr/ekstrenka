@@ -19,6 +19,8 @@
     testKey: null,      // какой тест открыт (для подсветки карточки)
     finished: false,
     voices: [],
+    voiceMode: 'browser',      // server — Whisper на сервере, browser — встроенное распознавание
+    voiceStatus: null,
   };
 
   /* ---------- мелкие помощники ---------- */
@@ -261,18 +263,27 @@
   /* ---------- голос ---------- */
 
   function renderVoice(item, card) {
+    /* кнопка голоса появляется только когда понятно, каким способом распознавать:
+       сервер (Whisper) или встроенное распознавание браузера. Пока не понятно —
+       карточка работает с текстом, ничего не ломается. */
     const box = el('div', 'quiz-voice');
-    const voice = window.VideoVoice.create(box, {
-      t: t,
-      lang: lang(),
-      label: function () { return t('Ответить голосом'); },
-      onText: function (text) {
-        const input = card.querySelector('.quiz-free-input');
-        if (input && !input.value) input.value = text;
-        sendAnswer(item, card, text, input);
-      },
-    }, 'browser');
-    state.voices.push(voice);
+    const mount = function (mode) {
+      if (!window.VideoVoice || mode === 'none') return;
+      const voice = window.VideoVoice.create(box, {
+        t: t,
+        lang: function () { return lang(); },      /* video_voice.js ждёт функцию, не значение */
+        label: function () { return t('Ответить голосом'); },
+        onText: function (text) {
+          const input = card.querySelector('.quiz-free-input');
+          if (input && !input.value) input.value = text;
+          sendAnswer(item, card, text, input);
+        },
+      }, mode);
+      state.voices.push(voice);
+    };
+    if (state.voiceMode && state.voiceMode !== 'pending') mount(state.voiceMode);
+    else if (state.voiceReady && state.voiceReady.then) state.voiceReady.then(mount);
+    else mount('browser');
     return box;
   }
 
@@ -389,8 +400,12 @@
     panel.hidden = false;
     document.getElementById('scorePercent').textContent = Math.round(result.percent);
     document.getElementById('scoreVerdict').textContent = result.verdict_text || '';
+    /* в режиме «зачёт» итог уходит преподавателю — говорим об этом прямо */
     document.getElementById('scoreDetail').textContent =
-      t('Верных ответов: ') + result.score + t(' из ') + result.total;
+      t('Верных ответов: ') + result.score + t(' из ') + result.total +
+      (result.handed_to_teacher
+        ? t(' · результат передан преподавателю')
+        : (result.mode === 'testing' ? t(' · результат сохранён в зачёте') : ''));
 
     const list = document.getElementById('quizList');
     list.innerHTML = '';
@@ -438,9 +453,28 @@
 
   /* ---------- запуск ---------- */
 
+  /* что доступно для голоса: сначала спрашиваем сервер (Whisper); если серверное
+     распознавание выключено — используем встроенное в браузер, иначе остаётся текст */
+  async function pickVoiceMode() {
+    if (!window.VideoVoice) return;
+    let serverAvailable = false;
+    try {
+      const status = await api('/api/video-quiz/voice/status');
+      state.voiceStatus = status;
+      serverAvailable = Boolean(status && status.server && status.server.available);
+    } catch (error) { /* не смогли спросить — решим по браузеру */ }
+    state.voiceMode = window.VideoVoice.pick(serverAvailable);
+    const hint = document.getElementById('voiceHint');
+    if (hint && state.voiceMode === 'none') {
+      hint.textContent = t('Голосовой ответ недоступен в этом браузере — отвечайте текстом.');
+    }
+    return state.voiceMode;
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     state.lang = lang();
     setupModes();
+    state.voiceReady = pickVoiceMode();   // промис: голос выбирается один раз при загрузке
     loadCatalog().catch(function (error) {
       const catalog = document.getElementById('catalog');
       if (catalog) catalog.innerHTML = '<div class="alert error">' + t('Не удалось загрузить тесты: ') + error.message + '</div>';

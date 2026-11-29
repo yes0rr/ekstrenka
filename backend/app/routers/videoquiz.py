@@ -109,6 +109,124 @@ def _public_question(question, lang: str, test_title: str = "") -> dict:
     return data
 
 
+# ------------------------- передача зачёта преподавателю -------------------------
+# В режиме «зачёт» результат учащегося уходит преподавателю демо-аккаунта.
+# Ставится галочка у сценария и общая — преподаватель видит, какие темы уже сданы.
+_DEMO_TEACHER_EMAIL = "teacher@example.com"
+
+
+def _demo_teacher(db: Session):
+    """Преподаватель демо (teacher@example.com) — он видит результаты всех учащихся.
+
+    Если после переноса базы такого пользователя нет, создаём его: иначе результаты
+    учащихся просто некуда положить и преподаватель увидит пустой список.
+    """
+    from ..models import Role, User
+    from ..security import hash_password
+
+    teacher = db.scalar(select(User).where(User.email == _DEMO_TEACHER_EMAIL))
+    if teacher is None:
+        teacher = User(email=_DEMO_TEACHER_EMAIL, full_name="Преподаватель Демо",
+                       password_hash=hash_password("teacher123"),
+                       role=Role.teacher.value)
+        db.add(teacher)
+        db.commit()
+        db.refresh(teacher)
+    return teacher
+
+
+def _credit(percent: float | None) -> float:
+    """Оценка по шкале эксперта → 1 / 0,5 / 0 (как в оценочном листе)."""
+    value = float(percent or 0)
+    if value >= 90:
+        return 1.0
+    if value >= 70:
+        return 0.5
+    return 0.0
+
+
+def _pass_or_fail(percent: float | None) -> str:
+    value = float(percent or 0)
+    if value >= 90:
+        return "отлично"
+    if value >= 80:
+        return "хорошо"
+    if value >= 70:
+        return "удовлетворительно"
+    return "не сдано"
+
+
+def _hand_over(db: Session, run: VideoQuizRun, teacher, summary: dict) -> int | None:
+    """Передать зачёт преподавателю: одна строка в общих «Результатах» на заход.
+
+    У видеотеста своя таблица (video_quiz_runs), а преподаватель смотрит раздел
+    «Результаты» (таблица attempts). Поэтому при завершении зачёта создаём там
+    попытку от имени преподавателя: он видит тему, балл, процент и разбор ответов.
+    Повторное «завершить» обновляет ту же строку — дублей не будет.
+    """
+    from ..models import Answer, Attempt, AttemptStatus, Test, User as _User
+
+    percent = round(summary.get("percent") or 0, 1)
+    mode_word = "зачёт" if run.mode == "testing" else "обучение"
+
+    title = f"Видеотест · {summary['test_title']}"
+    test = db.scalar(select(Test).where(Test.title == title, Test.author_id == teacher.id))
+    if test is None:
+        test = Test(
+            title=title,
+            description=("Результаты видеотеста (обучение и зачёт). "
+                         f"Раздел: {'Диагностика' if run.section.startswith('diag') else 'Лечение'}. "
+                         "Ответы словами, проверка по смыслу, шкала 90/80/70."),
+            author_id=teacher.id,
+            is_published=False,
+            mode="testing",
+            criteria="Один вопрос — свободный ответ; зачёт от 70 %.",
+        )
+        db.add(test)
+        db.commit()
+        db.refresh(test)
+
+    marker = f"video-run:{run.id}"
+    attempt = db.scalar(select(Attempt).where(Attempt.media_note.like(marker + "%")))
+    if attempt is None:
+        # попытка записывается на самого учащегося: тогда в «Результатах» видно его ФИО
+        attempt = Attempt(test_id=test.id, student_id=run.user_id, mode=run.mode, subject_type="video")
+        db.add(attempt)
+
+    earned = 0.0
+    for item in summary.get("details") or []:
+        if item.get("verdict") == "correct":
+            earned += 1.0
+        elif item.get("correct"):
+            earned += 0.5
+    attempt.test_id = test.id
+    attempt.student_id = run.user_id          # ФИО учащегося в результатах
+    attempt.mode = run.mode
+    attempt.subject_type = "video"
+    attempt.status = AttemptStatus.finished.value
+    attempt.finished_at = utcnow()
+    attempt.score = round(earned, 2)
+    attempt.max_score = float(len(summary.get("details") or []) or 1)
+    attempt.neural_status = "video"
+    attempt.neural_score = percent
+    attempt.camera_used = False
+    attempt.mic_used = True                   # ответы принимались голосом или текстом
+    # разбор по вопросам — текстом, чтобы преподаватель видел, что сказано и как оценено
+    lines = []
+    for item in summary.get("details") or []:
+        verdict_word = ("верно" if item.get("verdict") == "correct"
+                        else ("частично" if item.get("correct") else "неверно"))
+        lines.append(f"• {item.get('text')} — {verdict_word}: «{(item.get('answer') or '—')[:80]}»")
+    attempt.neural_comment = (f"Видеотест ({mode_word}): " + str(summary.get("verdict_text") or ""))
+    attempt.teacher_comment = (f"{percent} % ({_pass_or_fail(percent)}) · "
+                               f"{attempt.score:g}/{attempt.max_score:g} баллов · режим: {mode_word}")
+    # первая строка — служебная метка (по ней находим ту же попытку), дальше — разбор ответов
+    attempt.media_note = (marker + "\n" + "\n".join(lines))[:900]
+    db.commit()
+    db.refresh(attempt)
+    return attempt.id
+
+
 @router.get("/sections")
 def sections(lang: Lang = "ru", user: User = Depends(_student)) -> dict:
     """Разделы и тесты: два раздела, в каждом девять тестов по сценариям и общий."""
@@ -336,7 +454,16 @@ def finish(payload: FinishIn, db: Session = Depends(get_db),
     already = run.finished_at is not None
     summary = _summary(run)
 
+    handed = None
     if not already:
+        # зачёт: результат уходит преподавателю демо (в общий раздел «Результаты»)
+        teacher = _demo_teacher(db)
+        if teacher is not None:
+            try:
+                handed = _hand_over(db, run, teacher, summary)
+            except Exception as error:              # передача не должна ломать зачёт
+                import logging
+                logging.getLogger(__name__).warning("передача результата не удалась: %s", error)
         run.score = summary["score"]
         run.percent = summary["percent"]
         run.total = summary["total"]
@@ -350,6 +477,7 @@ def finish(payload: FinishIn, db: Session = Depends(get_db),
                            "percent": run.percent, "mode": run.mode,
                            "test": run.section})
     summary["already_finished"] = already
+    summary["handed_to_teacher"] = handed      # номер строки в «Результатах» преподавателя
     return summary
 
 

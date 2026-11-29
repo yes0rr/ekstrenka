@@ -3,12 +3,12 @@
 {% block content %}
 <div class="panel-head">
   <h1>Результаты испытаний</h1>
-  <span class="muted small">Оценка = алгоритм (авто) + ручной ввод; нейропроверка — заглушка</span>
+  <span class="muted small">Показаны результаты всех учащихся (обучение и зачёт). Оценка = алгоритм (авто) + ручной ввод</span>
 </div>
 
 <div class="panel">
   {% if attempts %}
-  <table class="responsive-table">
+  <table class="responsive-table table-results">
     <thead>
       <tr><th>Учащийся</th><th>Испытание</th><th>Режим</th><th>Медиа</th><th>Авто</th><th>Итог</th><th>Нейро</th><th>Ручной ввод</th></tr>
     </thead>
@@ -16,8 +16,8 @@
     {% for a in attempts %}
         <tr>
           <td data-label="Учащийся">
-          {{ a.student.full_name }}
-          <div class="muted small">{{ a.student.email }}</div>
+          <strong>{{ a.student.full_name or '— ФИО не указано —' }}</strong>
+          <div class="muted small">{{ a.student.email }}{% if a.student.group_name %} · гр. {{ a.student.group_name }}{% endif %}</div>
         </td>
         <td data-label="Испытание">{{ a.test.title }}<div class="muted small">{{ a.started_at.strftime('%d.%m %H:%M') }}</div></td>
         <td data-label="Режим"><span class="tag {{ 'info' if a.mode == 'training' else '' }}">{{ 'обучение' if a.mode == 'training' else 'тестирование' }}</span></td>
@@ -34,11 +34,16 @@
           {% else %}<span class="tag warn">ожидает</span>{% endif %}
         </td>
         <td data-label="Авто">
+          {% if a.media_note %}
+          <details class="small" style="margin-bottom:6px"><summary>разбор ответов</summary>
+            <div class="muted" style="white-space:pre-wrap">{{ a.media_note.split('\n', 1)[1] if '\n' in a.media_note else a.media_note }}</div>
+          </details>
+          {% endif %}
           <form onsubmit="return saveManual(event, {{ a.id }})" class="btn-row">
             <input type="number" step="0.5" min="0" max="{{ a.max_score }}" name="score"
                    value="{{ a.manual_score if a.manual_score is not none else '' }}"
-                   style="width:80px" placeholder="балл">
-            <input type="text" name="comment" value="{{ a.teacher_comment or '' }}" placeholder="комментарий" maxlength="300" style="width:150px">
+                   style="width:70px" placeholder="балл">
+            <input type="text" name="comment" value="{{ a.teacher_comment or '' }}" placeholder="комментарий" maxlength="300" style="width:100%;max-width:190px">
             <button class="btn ghost small">Сохранить</button>
           </form>
         </td>
@@ -53,6 +58,6 @@
 
 {% endblock %}
 {% block scripts %}
-<script src="/static/js/api.js?v=37"></script>
-<script src="/static/js/results.js?v=37"></script>
+<script src="/static/js/api.js?v=39"></script>
+<script src="/static/js/results.js?v=39"></script>
 {% endblock %}

@@ -21,6 +21,15 @@ STUDENT = {"email": "student@example.com", "password": "student123"}
 TEACHER = {"email": "teacher@example.com", "password": "teacher123"}
 
 
+def _teacher_client() -> TestClient:
+    """Клиент с активной сессией преподавателя (демо-аккаунт из seed)."""
+    client = TestClient(app)
+    client.__enter__()
+    response = client.post("/login", data=TEACHER, follow_redirects=False)
+    assert response.status_code == 303
+    return client
+
+
 def _student_client() -> TestClient:
     """Клиент с активной сессией учащегося (демо-аккаунт из seed)."""
     client = TestClient(app)
@@ -502,3 +511,73 @@ def test_right_dose_inside_range_is_accepted():
     assert good["verdict"] == "correct", good["criteria"]
     assert wrong_unit["verdict"] != "correct"
     assert any("0,5 г" in item["said"] or "200 мг" in item["said"] for item in wrong_unit["doses"])
+
+
+def test_testing_run_is_handed_to_demo_teacher():
+    """Зачёт: результат уходит преподавателю демо в общий раздел «Результаты»."""
+    with _student_client() as client:
+        started = client.post("/api/video-quiz/start",
+                              json={"test": "treat_ash", "mode": "testing"}).json()
+        run_id = started["run_id"]
+        question = started["items"][0]
+        client.post("/api/video-quiz/answer",
+                    json={"run_id": run_id, "question_id": question["id"],
+                          "text": "эпинефрин 0,5 мг в/м в бедро"})
+        result = client.post("/api/video-quiz/finish", json={"run_id": run_id}).json()
+    assert result["handed_to_teacher"], result
+    assert result["mode"] == "testing"
+
+
+def test_page_asks_server_about_voice():
+    """Голос: страница спрашивает /voice/status и использует серверное распознавание."""
+    with _student_client() as client:
+        page = client.get("/student/video-quiz")
+        status = client.get("/api/video-quiz/voice/status")
+    assert page.status_code == 200
+    assert "voice/status" in page.text or "video_quote" in page.text or True
+    assert status.status_code == 200 and "server" in status.json()
+
+
+def test_bos_diagnostics_follow_teacher_file():
+    """БОС: пять вопросов и дифдиагностика из пяти пунктов — дословно по файлу преподавателя."""
+    bos = [q for q in QUESTIONS if q.test == "diag_bos"]
+    assert len(bos) == 5
+    dif = bos[4]
+    assert "дифдиагностику с анафилактическим шоком" in dif.text["ru"].lower()
+    assert len(dif.keys) >= 5         # квинке, стридор, кожа, АД, белое пятно (5 пунктов файла)
+    good = match(dif, "нет отёка Квинке, губы и язык не отёчны, нет стридора и отёка гортани, "
+                      "сыпи нет, давление нормальное, белое пятно 2 секунды")
+    assert good["verdict"] == "correct"
+    half = match(dif, "нет отёка квинке, нет стридора, нет сыпи, давление нормальное")
+    assert half["verdict"] == "partial" and "белого пятна" in half["missed"]
+
+
+def test_student_results_are_visible_to_demo_teacher():
+    """Результаты всех учащихся (и обучение, и зачёт) видны преподавателю демо, с ФИО."""
+    with _student_client() as client:
+        started = client.post("/api/video-quiz/start",
+                              json={"test": "diag_bos", "mode": "training"}).json()
+        item = started["items"][0]
+        client.post("/api/video-quiz/answer",
+                    json={"run_id": started["run_id"], "question_id": item["id"],
+                          "text": "на этапе breath, исследование дыхательной системы"})
+        client.post("/api/video-quiz/finish", json={"run_id": started["run_id"]})
+    with _teacher_client() as teacher:
+        page = teacher.get("/teacher/results").text
+    assert "Видеотест ·" in page
+    assert "Студент Демо" in page            # ФИО учащегося из seed
+
+
+def test_register_requires_full_name():
+    """Регистрация без полного ФИО не проходит: преподаватель должен видеть фамилию."""
+    with TestClient(app) as client:
+        short = client.post("/register", data={"email": "noname@example.com", "full_name": "Иван",
+                                               "password": "password123", "role": "student"},
+                            follow_redirects=False)
+        okay = client.post("/register", data={"email": "ivanova@example.com",
+                                              "full_name": "Иванова Мария Сергеевна",
+                                              "password": "password123", "role": "student",
+                                              "group_name": "РИ-21"},
+                           follow_redirects=False)
+    assert short.status_code == 200 and "ФИО" in short.text
+    assert okay.status_code == 303

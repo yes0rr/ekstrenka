@@ -85,6 +85,12 @@ def register_form(
     if len(password) < 8:
         return render(request, "register.html", error="Пароль должен быть не короче 8 символов",
                       allow_teacher_signup=settings.allow_teacher_signup, form=filled)
+    # ФИО нужно полностью: в результатах преподаватель видит фамилию, а не почту
+    parts = [part for part in filled["full_name"].split() if part]
+    if len(filled["full_name"]) < 5 or len(parts) < 2:
+        return render(request, "register.html",
+                      error="Напишите ФИО полностью: фамилия и имя (например, Иванов Иван Иванович)",
+                      allow_teacher_signup=settings.allow_teacher_signup, form=filled)
 
     if not settings.allow_teacher_signup:
         role = Role.student.value
