@@ -34,11 +34,28 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
+
+
+class VersionedStatic(StaticFiles):
+    """Статика с меткой версии в адресе (?v=39): кэшируем надолго, старьё не залипает.
+
+    Раньше файл без метки браузер мог держать в кэше и показывать старую вёрстку —
+    теперь метка версии обязательна, а ответ помечается как «неизменяемый».
+    """
+
+    async def get_response(self, path, scope):  # noqa: D102
+        response = await super().get_response(path, scope)
+        if scope["query_string"]:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 # фронтенд: статика раздельно по типам
-app.mount("/static/css", StaticFiles(directory=str(FRONTEND_DIR / "css")), name="css")
-app.mount("/static/js", StaticFiles(directory=str(FRONTEND_DIR / "js")), name="js")
-app.mount("/static/img", StaticFiles(directory=str(FRONTEND_DIR / "img")), name="img")
-app.mount("/static/media", StaticFiles(directory=str(FRONTEND_DIR / "media")), name="media")
+for _name in ("css", "js", "img", "media"):
+    app.mount(f"/static/{_name}",
+              VersionedStatic(directory=str(FRONTEND_DIR / _name)), name=_name)
 
 app.include_router(auth.router)
 app.include_router(api.router)

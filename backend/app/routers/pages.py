@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from ..config import VERSION
 from ..db import get_db
 from ..deps import get_current_user, render
 from ..models import Answer, Attempt, AttemptStatus, Log, Mode, Role, Test, User
@@ -118,6 +119,22 @@ def teacher_test_edit(test_id: int, request: Request, db: Session = Depends(get_
         for q in test.questions
     ]
     return render(request, "teacher_test_edit.html", user, test=test, questions=questions)
+
+
+@router.get("/version")
+def version_page(user: User | None = Depends(get_current_user)):
+    """Служебная страница: какая версия кода и ассетов работает на сервере."""
+    from ..config import settings
+    from ..quizbank import QUESTIONS
+
+    return JSONResponse({
+        "version": VERSION,
+        "assets": f"?v={VERSION}",
+        "app": settings.app_name,
+        "questions": len(QUESTIONS),
+        "bos_questions": len([q for q in QUESTIONS if q.test == "diag_bos"]),
+        "bos_dif_keys": len([q for q in QUESTIONS if q.test == "diag_bos"][-1].keys),
+    })
 
 
 @router.get("/teacher/results")

@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import select
 
 from .db import init_db, session_scope
-from .models import Attempt, Question, Role, Test, User
+from .models import Attempt, AttemptStatus, Mode, Question, Role, Test, User
 from .security import hash_password
 from .services import dumps
 
@@ -29,6 +29,20 @@ def seed() -> None:
                 )
             )
         db.flush()
+
+        # витрина раздела «Результаты»: две строки, чтобы страница не выглядела пустой,
+        # даже если учащиеся ещё ничего не проходили (только на чистой базе)
+        teacher_user = db.scalar(select(User).where(User.email == "teacher@example.com"))
+        demo_student = db.scalar(select(User).where(User.email == "student@example.com"))
+        demo_test = db.scalar(select(Test).where(Test.author_id == teacher_user.id)) if teacher_user else None
+        if demo_student and demo_test and not db.scalar(select(Attempt).where(Attempt.student_id == demo_student.id)):
+            db.add_all([
+                Attempt(test_id=demo_test.id, student_id=demo_student.id,
+                        mode=Mode.testing.value, status=AttemptStatus.in_progress.value, subject_type="human"),
+                Attempt(test_id=demo_test.id, student_id=demo_student.id,
+                        mode=Mode.training.value, status=AttemptStatus.in_progress.value, subject_type="human"),
+            ])
+            db.flush()
 
         teacher = db.scalar(select(User).where(User.email == "teacher@example.com"))
         if teacher and not db.scalar(select(Test).where(Test.author_id == teacher.id)):

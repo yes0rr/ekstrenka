@@ -42,6 +42,10 @@ def _database_url() -> str:
     return f"sqlite:///{BASE_DIR / 'data' / 'app.db'}"
 
 
+# Версия приложения: одна на весь проект (метка ?v= в адресах css/js и страница /version)
+VERSION = os.getenv("APP_VERSION", "40")
+
+
 class Settings:
     app_name: str = os.getenv("APP_NAME", "Экстренка")
     secret_key: str = os.getenv("SECRET_KEY", "dev-secret-change-me-in-production")

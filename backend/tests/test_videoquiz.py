@@ -168,13 +168,19 @@ def test_unknown_test_is_rejected():
         assert response.status_code == 422
 
 
-def test_start_shuffles_questions():
+def test_start_keeps_teacher_order():
+    """Порядок вопросов — как в файле преподавателя, без перемешивания.
+
+    Проверка важна для БОС: вопрос «на каком этапе?» должен идти после сценария,
+    иначе ответ не совпадает по смыслу (раньше вопросы перемешивались и учащийся
+    получал «Неверно» на верный ответ).
+    """
+    bos = [q.id for q in sorted(QUESTIONS, key=lambda q: q.id) if q.test == "diag_bos"]
     with _student_client() as client:
-        orders = set()
-        for _ in range(5):
-            run = _start(client, "diagnostics_all")
-            orders.add(tuple(item["id"] for item in run["items"]))
-        assert len(orders) > 1, "вопросы не перемешиваются"
+        for _ in range(3):
+            run = _start(client, "diag_bos")
+            assert [item["id"] for item in run["items"]] == bos
+            assert len(QUESTIONS) == 73
 
 
 # ----------------------------- ответы -----------------------------

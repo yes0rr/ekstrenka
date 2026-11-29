@@ -250,10 +250,9 @@ def start(payload: StartIn, db: Session = Depends(get_db),
     if test is None:
         raise HTTPException(422, "Нет такого теста")
     # вопросы теста с учётом правок преподавателя (скрытые не берём)
-    edited = {q.id: q for q in quizedit.apply_all(db)}
-    picked = [edited[qid] for qid in test.question_ids if qid in edited]
-    import random as _random
-    _random.shuffle(picked)
+    # порядок вопросов — как в файле преподавателя (этап → данные → дифдиагностика),
+    # без перемешивания: иначе учащийся отвечает «на каком этапе?» раньше самого сценария
+    picked = [q for q in quizedit.apply_all(db) if q.id in set(test.question_ids)]
     if not picked:
         raise HTTPException(422, "В этом тесте нет доступных вопросов")
     run = VideoQuizRun(

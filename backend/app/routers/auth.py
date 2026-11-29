@@ -83,13 +83,14 @@ def register_form(
         return render(request, "register.html", error="Пользователь с такой почтой уже есть",
                       allow_teacher_signup=settings.allow_teacher_signup, form=filled)
     if len(password) < 8:
-        return render(request, "register.html", error="Пароль должен быть не короче 8 символов",
+        filled["error"] = "Пароль должен быть не короче 8 символов"
+        return render(request, "register.html",
                       allow_teacher_signup=settings.allow_teacher_signup, form=filled)
     # ФИО нужно полностью: в результатах преподаватель видит фамилию, а не почту
     parts = [part for part in filled["full_name"].split() if part]
     if len(filled["full_name"]) < 5 or len(parts) < 2:
+        filled["error"] = "Напишите ФИО полностью: фамилия и имя (например, Иванов Иван Иванович)"
         return render(request, "register.html",
-                      error="Напишите ФИО полностью: фамилия и имя (например, Иванов Иван Иванович)",
                       allow_teacher_signup=settings.allow_teacher_signup, form=filled)
 
     if not settings.allow_teacher_signup:
