@@ -43,7 +43,7 @@ def _database_url() -> str:
 
 
 # Версия приложения: одна на весь проект (метка ?v= в адресах css/js и страница /version)
-VERSION = os.getenv("APP_VERSION", "40")
+VERSION = os.getenv("APP_VERSION", "41")
 
 
 class Settings:

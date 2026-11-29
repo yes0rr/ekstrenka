@@ -16,7 +16,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -187,7 +187,8 @@ def _hand_over(db: Session, run: VideoQuizRun, teacher, summary: dict) -> int | 
         db.refresh(test)
 
     marker = f"video-run:{run.id}"
-    attempt = db.scalar(select(Attempt).where(Attempt.media_note.like(marker + "%")))
+    attempt = db.scalar(select(Attempt).where(
+        or_(Attempt.media_note.like(marker + "%"), Attempt.teacher_comment.like(marker + "%"))))
     if attempt is None:
         # попытка записывается на самого учащегося: тогда в «Результатах» видно его ФИО
         attempt = Attempt(test_id=test.id, student_id=run.user_id, mode=run.mode, subject_type="video")
@@ -460,9 +461,10 @@ def finish(payload: FinishIn, db: Session = Depends(get_db),
         if teacher is not None:
             try:
                 handed = _hand_over(db, run, teacher, summary)
-            except Exception as error:              # передача не должна ломать зачёт
+            except Exception:                       # передача не должна ломать зачёт
                 import logging
-                logging.getLogger(__name__).warning("передача результата не удалась: %s", error)
+
+                logging.getLogger(__name__).exception("передача результата не удалась")
         run.score = summary["score"]
         run.percent = summary["percent"]
         run.total = summary["total"]
@@ -470,6 +472,8 @@ def finish(payload: FinishIn, db: Session = Depends(get_db),
         db.commit()
         db.refresh(run)
         summary["finished_at"] = run.finished_at.isoformat() if run.finished_at else None
+        if handed is None:              # дубль на всякий случай: движок БД мог откатить пачку
+            handed = _retry_hand_over(db, run, summary)
         write_log(db, "video_quiz_finished", user_id=user.id,
                   entity="video_quiz_run", entity_id=run.id,
                   payload={"score": run.score, "total": run.total,
@@ -478,6 +482,30 @@ def finish(payload: FinishIn, db: Session = Depends(get_db),
     summary["already_finished"] = already
     summary["handed_to_teacher"] = handed      # номер строки в «Результатах» преподавателя
     return summary
+
+
+def _retry_hand_over(db: Session, run: VideoQuizRun, summary: dict) -> int | None:
+    """Вторая попытка передать результат: своя сессия и только демо-преподаватель.
+
+    Нужна, если первая попытка упала посреди транзакции (например, движок БД откатил
+    пачку) — учащийся в любом случае должен увидеть свой результат.
+    """
+    try:
+        from ..db import SessionLocal, engine
+
+        engine.dispose()          # обрывы и таймауты соединения лечатся переподключением
+        with SessionLocal() as fresh:
+            teacher = _demo_teacher(fresh)
+            if teacher is None:
+                return None
+            attempt_id = _hand_over(fresh, run, teacher, summary)
+            fresh.commit()
+            return attempt_id
+    except Exception:
+        import logging
+
+        logging.getLogger(__name__).exception("повторная передача результата не удалась")
+        return None
 
 
 @router.get("/results")
@@ -502,6 +530,10 @@ def results(db: Session = Depends(get_db), user: User = Depends(_student)) -> di
             "test": row.section,
             "test_title": test.title["ru"] if test else row.section,
             "finished_at": row.finished_at.isoformat() if row.finished_at else None,
+            # разбор последнего захода: если «завершить» не дошёл до браузера,
+            # страница покажет результат из истории, а не «Ошибка 500»
+            "details": _summary(row).get("details", []) if row is rows[0] else [],
+            "verdict_text": _summary(row).get("verdict_text") if row is rows[0] else None,
         })
     return {"items": items}
 
