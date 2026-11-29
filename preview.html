@@ -818,6 +818,20 @@ html[data-theme="light"][data-accent="graphite"] { --accent: #4b5566; --accent-2
 .quiz-doses-head { font-weight: 600; color: #f2867b; margin-bottom: 4px; }
 .quiz-dose-row { color: var(--muted, #8b93a7); padding-left: 16px; }
 
+/* Результаты преподавателя: «Испытание» и «Учащийся» не должны ломаться по буквам */
+.table-results { table-layout: fixed; }
+.table-results th:nth-child(1), .table-results td:nth-child(1) { width: 16%; }
+.table-results th:nth-child(2), .table-results td:nth-child(2) { width: 26%; }
+.table-results th:nth-child(3), .table-results td:nth-child(3) { width: 10%; }
+.table-results th:nth-child(4), .table-results td:nth-child(4) { width: 9%; }
+.table-results th:nth-child(5), .table-results td:nth-child(5) { width: 8%; }
+.table-results th:nth-child(6), .table-results td:nth-child(6) { width: 7%; }
+.table-results th:nth-child(7), .table-results td:nth-child(7) { width: 8%; }
+.table-results th:nth-child(8), .table-results td:nth-child(8) { width: 16%; }
+.table-results td { overflow-wrap: anywhere; }
+.table-results .btn-row { flex-wrap: wrap; gap: 6px; }
+@media (max-width: 800px) { .table-results { table-layout: auto; } }
+
 </style>
 </head>
 <body>
