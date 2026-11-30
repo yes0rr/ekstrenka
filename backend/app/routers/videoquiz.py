@@ -78,7 +78,7 @@ class VoiceIn(BaseModel):
 def _student(user: User = Depends(require_user)) -> User:
     """Видеотест: учащийся проходит, преподаватель — проверяет (тот же интерфейс)."""
     if user.role not in (Role.student.value, Role.teacher.value):
-        raise HTTPException(403, "Видеотест доступен учащимся и преподавателям")
+        raise HTTPException(403, "Тесты доступны учащимся и преподавателям")
     return user
 
 
@@ -169,7 +169,7 @@ def _hand_over(db: Session, run: VideoQuizRun, teacher, summary: dict) -> int | 
     percent = round(summary.get("percent") or 0, 1)
     mode_word = "зачёт" if run.mode == "testing" else "обучение"
 
-    title = f"Видеотест · {summary['test_title']}"
+    title = f"Тест · {summary['test_title']}"
     test = db.scalar(select(Test).where(Test.title == title, Test.author_id == teacher.id))
     if test is None:
         test = Test(
@@ -218,11 +218,11 @@ def _hand_over(db: Session, run: VideoQuizRun, teacher, summary: dict) -> int | 
         verdict_word = ("верно" if item.get("verdict") == "correct"
                         else ("частично" if item.get("correct") else "неверно"))
         lines.append(f"• {item.get('text')} — {verdict_word}: «{(item.get('answer') or '—')[:80]}»")
-    attempt.neural_comment = (f"Видеотест ({mode_word}): " + str(summary.get("verdict_text") or ""))
+    attempt.neural_comment = (f"Тест ({mode_word}): " + str(summary.get("verdict_text") or ""))
     attempt.teacher_comment = (f"{percent} % ({_pass_or_fail(percent)}) · "
                                f"{attempt.score:g}/{attempt.max_score:g} баллов · режим: {mode_word}")
     # первая строка — служебная метка (по ней находим ту же попытку), дальше — разбор ответов
-    attempt.media_note = (marker + "\n" + "\n".join(lines))[:900]
+    attempt.media_note = (marker + "\n" + "\n".join(lines))[:6000]
     db.commit()
     db.refresh(attempt)
     return attempt.id
@@ -246,7 +246,7 @@ def sections(lang: Lang = "ru", user: User = Depends(_student)) -> dict:
 @router.post("/start")
 def start(payload: StartIn, db: Session = Depends(get_db),
           user: User = Depends(_student)) -> dict:
-    """Новый заход: вопросы выбранного теста в случайном порядке."""
+    """Новый заход: вопросы выбранного теста в порядке файла преподавателя."""
     test = by_test(payload.test)
     if test is None:
         raise HTTPException(422, "Нет такого теста")

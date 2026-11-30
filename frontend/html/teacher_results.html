@@ -42,7 +42,7 @@
           <form onsubmit="return saveManual(event, {{ a.id }})" class="btn-row">
             <input type="number" step="0.5" min="0" max="{{ a.max_score }}" name="score"
                    value="{{ a.manual_score if a.manual_score is not none else '' }}"
-                   style="width:70px" placeholder="балл">
+                   style="width:78px" placeholder="балл" title="Ручной балл: от 0 до {{ a.max_score }}">
             <input type="text" name="comment" value="{{ a.teacher_comment or '' }}" placeholder="комментарий" maxlength="300" style="width:100%;max-width:190px">
             <button class="btn ghost small">Сохранить</button>
           </form>
@@ -58,6 +58,6 @@
 
 {% endblock %}
 {% block scripts %}
-<script src="/static/js/api.js?v=41"></script>
-<script src="/static/js/results.js?v=41"></script>
+<script src="/static/js/api.js?v=42"></script>
+<script src="/static/js/results.js?v=42"></script>
 {% endblock %}

@@ -15,9 +15,11 @@
 
   window.I18N_EXTRA = {
     // ---------- видеотест ----------
-    "Видеотест": "Video test",
-    "Видеотест: алгоритм станции": "Video test: station algorithm",
-    "Видеотест: алгоритм станции ЭМП": "Video test: emergency care station algorithm",
+    "Тесты": "Tests",
+    "Изменения тестов": "Test changes",
+    "Видеотест": "Tests",
+    "Тесты: алгоритм станции": "Tests: station algorithm",
+    "Тесты: алгоритм станции ЭМП": "Tests: emergency care station algorithm",
     "Девять коротких фрагментов реального прохождения станции «Экстренная медицинская помощь». В каждом — один вопрос о том, что делает врач и что должно быть дальше.":
       "Nine short clips from a real run of the Emergency Medical Care station. Each clip has one question about what the doctor is doing and what comes next.",
     "Девять коротких фрагментов реального прохождения станции «Экстренная медицинская помощь».":
@@ -47,7 +49,7 @@
       "Each clip has one question about what the doctor is doing and what comes next.",
     "То, что камера увидеть не может, закрывается вопросами — а не выдуманными критериями.":
       "What a camera cannot see is covered by questions — not by invented criteria.",
-    "Видеотест проверяет знание последовательности действий по паспорту станции: оценка сознания и дыхания, вызов СМП, АНД, разряд, вентиляция 30:2.":
+    "Тесты проверяют знание последовательности действий по паспорту станции: оценка сознания и дыхания, вызов СМП, АНД, разряд, вентиляция 30:2.":
       "The video test checks knowledge of the action sequence in the station passport: checking consciousness and breathing, calling the ambulance, AED, shock, 30:2 ventilation.",
     "Основание: паспорт экзаменационной станции «Экстренная медицинская помощь», алгоритм и оценочный лист (50 пунктов).":
       "Source: the passport of the examination station “Emergency Medical Care”, the algorithm and the 50-item checklist.",

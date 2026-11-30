@@ -192,7 +192,7 @@ class Attempt(Base):
     camera_used: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     mic_used: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     media_seconds: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    media_note: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    media_note: Mapped[str | None] = mapped_column(Text, nullable=True)   # разбор ответов: длинный текст
     # проверка «нейросетью» — пока заглушка
     neural_status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)
     neural_score: Mapped[float | None] = mapped_column(Float, nullable=True)

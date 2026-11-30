@@ -570,7 +570,7 @@ def test_student_results_are_visible_to_demo_teacher():
         client.post("/api/video-quiz/finish", json={"run_id": started["run_id"]})
     with _teacher_client() as teacher:
         page = teacher.get("/teacher/results").text
-    assert "Видеотест ·" in page
+    assert "Тест ·" in page
     assert "Студент Демо" in page            # ФИО учащегося из seed
 
 

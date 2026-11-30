@@ -331,8 +331,10 @@
       "module is off — the score is calculated by the criteria algorithm.",
     "Оценка = алгоритм (авто) + ручной ввод; нейропроверка — заглушка":
       "Score = algorithm (auto) + manual entry; neural check is a stub",
-    "Видеотест": "Video test",
-    "Видеотест: алгоритм станции ЭМП": "Video test: emergency care station algorithm",
+    "Тесты": "Tests",
+    "Изменения тестов": "Test changes",
+    "Видеотест": "Tests",
+    "Тесты: алгоритм станции ЭМП": "Tests: emergency care station algorithm",
     "Отвечено": "Answered",
     "Проверка ответа сразу": "Answer checked immediately",
     "Зачёт: разбор в конце": "Exam mode: review at the end",

@@ -1,0 +1,11 @@
+-- Причина «Ошибки 500» при завершении теста: поле attempts.media_note было varchar(255),
+-- а разбор ответов (5 вопросов + ответы учащегося) длиннее. PostgreSQL не обрезает
+-- строку, а падает с «value too long for type character varying(255)».
+--
+-- Применить один раз на сервере (PostgreSQL):
+--   cd /opt/ispytaniya && psql "$DATABASE_URL" -f tools/fix_media_note.sql
+-- или по одной команде в консоли:
+ALTER TABLE attempts ALTER COLUMN media_note TYPE TEXT;
+-- проверка:
+--   SELECT column_name, data_type FROM information_schema.columns
+--    WHERE table_name='attempts' AND column_name='media_note';

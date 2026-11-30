@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Вопросы видеотеста — правка{% endblock %}
+{% block title %}Изменения тестов{% endblock %}
 
 {% block content %}
 <section class="page-head">
   <div>
-    <h1>Вопросы видеотеста: правка</h1>
+    <h1>Изменения тестов</h1>
     <p class="muted">Здесь можно поправить формулировку вопроса, эталонный ответ и ключевые слова — так,
       как их будет проверять сервер. Изменения сразу действуют на новые заходы учащихся; старые попытки
       не меняются. Любую правку можно отменить кнопкой «Вернуть исходный».</p>
   </div>
   <div class="page-actions">
-    <a class="btn ghost" href="/student/video-quiz">Открыть видеотест</a>
+    <a class="btn ghost" href="/student/video-quiz">Открыть тесты</a>
   </div>
 </section>
 
@@ -39,5 +39,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/quiz_edit.js?v=41"></script>
+<script src="/static/js/quiz_edit.js?v=42"></script>
 {% endblock %}
