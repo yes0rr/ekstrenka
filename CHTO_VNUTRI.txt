@@ -1,21 +1,16 @@
-Обновление v41 (30.11.2026) - только изменённые файлы.
+Обновление v42 (30.11.2026) - только изменённые файлы.
 
 Распаковать в /opt/ispytaniya с заменой, затем по одной команде:
-    systemctl restart ispytaniya
-    psql "$DATABASE_URL" -c "ALTER TABLE attempts ALTER COLUMN media_note TYPE TEXT;"
-    cd /opt/ispytaniya && python tools/doctor.py
+    bash tools/fix_media_note.sh        (сам найдёт python сервиса и расширит media_note до TEXT)
+    bash tools/doctor.py  ->  python3 tools/doctor.py   (отчёт: база, поля, логи, сухой прогон)
 
-Что внутри:
-  backend/app/models.py              pole media_note -> TEXT (причина «Ошибки 500»)
-  backend/app/config.py              версия приложения (41)
-  backend/app/routers/videoquiz.py   повтор передачи результата, порядок вопросов
-  tools/doctor.py                    отчёт: база, длины полей, логи, сухой прогон
-  tools/fix_media_note.sql           ALTER TABLE для живой базы
-  frontend/html/base.html            меню: «Тесты», «Изменения тестов»
-  frontend/html/quiz_edit.html       заголовок «Изменения тестов»
-  frontend/html/video_quiz.html      заголовок «Тесты: алгоритм станции ЭМП»
-  frontend/html/landing.html         тексты без «видеотеста»
-  frontend/html/teacher_results.html ручной балл ограничен максимумом
-  frontend/js/i18n.js, i18n_extra.js переводы новых названий
-  backend/tests/*.py                 тесты (порядок вопросов, видимость результатов)
-  versions/VERSIONS.md               строка v41
+Что нового против v41:
+  backend/app/config.py     dotenv обязателен только приложению; комментарии в .env больше не ломают int()
+  .env / .env.example       комментарий вынесен на отдельную строку (MAX_VIDEO_SESSIONS=1  # ... роняло старт)
+  tools/doctor.py           находит службу, показывает её python и модули, читает .env сам
+  tools/fix_media_note.sh   расширение media_note одной командой, без psql и без печати пароля
+  tools/fix_media_note.sql  тот же ALTER для psql, если удобнее им
+  backend/app/models.py     media_note -> TEXT
+  backend/app/routers/videoquiz.py  повтор передачи результата, порядок вопросов
+  frontend/*                «Тесты» и «Изменения тестов», ограничение ручного балла
+  backend/tests/*, versions/VERSIONS.md
