@@ -223,7 +223,33 @@ def _hand_over(db: Session, run: VideoQuizRun, teacher, summary: dict) -> int | 
                                f"{attempt.score:g}/{attempt.max_score:g} баллов · режим: {mode_word}")
     # первая строка — служебная метка (по ней находим ту же попытку), дальше — разбор ответов
     attempt.media_note = (marker + "\n" + "\n".join(lines))[:6000]
-    db.commit()
+    try:
+        db.commit()
+    except Exception as error:                  # база не приняла длинный разбор
+        import logging
+
+        logging.getLogger(__name__).warning("разбор не поместился в базу (%s) — пишем короткую версию", error)
+        db.rollback()
+        # если поле всё ещё varchar(255) и прав на ALTER нет — пишем короткую строку,
+        # чтобы учащийся всё равно увидел результат, а не «Ошибку 500»
+        attempt = db.scalar(select(Attempt).where(
+            or_(Attempt.media_note.like(marker + "%"), Attempt.teacher_comment.like(marker + "%"))))
+        if attempt is None:
+            attempt = Attempt(test_id=test.id, student_id=run.user_id, mode=run.mode,
+                              subject_type="video")
+            db.add(attempt)
+        attempt.status = AttemptStatus.finished.value
+        attempt.finished_at = utcnow()
+        attempt.score = round(earned, 2)
+        attempt.max_score = float(len(summary.get("details") or []) or 1)
+        attempt.neural_status = "video"
+        attempt.neural_score = percent
+        attempt.mic_used = True
+        attempt.neural_comment = f"Тест ({mode_word}): " + str(summary.get("verdict_text") or "")[:200]
+        attempt.teacher_comment = (f"{percent} % ({_pass_or_fail(percent)}) · "
+                                   f"{attempt.score:g}/{attempt.max_score:g} баллов · режим: {mode_word}")
+        attempt.media_note = (marker + "\nРазбор ответов — на странице «Тесты», раздел «Мои попытки».")[:250]
+        db.commit()
     db.refresh(attempt)
     return attempt.id
 
@@ -469,16 +495,33 @@ def finish(payload: FinishIn, db: Session = Depends(get_db),
         run.percent = summary["percent"]
         run.total = summary["total"]
         run.finished_at = utcnow()
-        db.commit()
+        try:
+            db.commit()
+        except Exception as error:              # даже тут не отдаём учащемуся «Ошибку 500»
+            import logging
+
+            logging.getLogger(__name__).exception("итог не записался (%s) — повторяю", error)
+            db.rollback()
+            run = _own_run(db, payload.run_id, user)
+            run.score = summary["score"]
+            run.percent = summary["percent"]
+            run.total = summary["total"]
+            run.finished_at = utcnow()
+            db.commit()
         db.refresh(run)
         summary["finished_at"] = run.finished_at.isoformat() if run.finished_at else None
         if handed is None:              # дубль на всякий случай: движок БД мог откатить пачку
             handed = _retry_hand_over(db, run, summary)
-        write_log(db, "video_quiz_finished", user_id=user.id,
+        try:
+            write_log(db, "video_quiz_finished", user_id=user.id,
                   entity="video_quiz_run", entity_id=run.id,
-                  payload={"score": run.score, "total": run.total,
-                           "percent": run.percent, "mode": run.mode,
-                           "test": run.section})
+                      payload={"score": run.score, "total": run.total,
+                               "percent": run.percent, "mode": run.mode,
+                               "test": run.section})
+        except Exception:                       # журнал — вспомогательный, без него работаем
+            import logging
+
+            logging.getLogger(__name__).warning("запись в журнал не удалась", exc_info=False)
     summary["already_finished"] = already
     summary["handed_to_teacher"] = handed      # номер строки в «Результатах» преподавателя
     return summary

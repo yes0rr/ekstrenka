@@ -587,3 +587,41 @@ def test_register_requires_full_name():
                            follow_redirects=False)
     assert short.status_code == 200 and "ФИО" in short.text
     assert okay.status_code == 303
+
+
+def test_finish_survives_narrow_media_note():
+    """Если в базе media_note всё ещё varchar(255), завершение не падает с 500.
+
+    Так было на сервере: PostgreSQL не обрезает длинный разбор, а падает
+    «value too long» → учащийся видел «Ошибку 500» вместо итога.
+    Теперь пишется короткая версия, а результат всё равно возвращается.
+    """
+    import sqlalchemy
+    import sqlalchemy.orm
+
+    original = sqlalchemy.orm.Session.commit
+    rejected = {"n": 0}
+
+    def strict_commit(self):
+        for obj in list(self.new) + list(self.dirty):
+            note = getattr(obj, "media_note", None)
+            if isinstance(note, str) and len(note) > 255:
+                rejected["n"] += 1
+                raise sqlalchemy.exc.DataError("value too long for type character varying(255)",
+                                               None, Exception("too long"))
+        return original(self)
+
+    sqlalchemy.orm.Session.commit = strict_commit
+    try:
+        with _student_client() as client:
+            started = _start(client, "diag_bos")
+            item = started["items"][0]
+            client.post("/api/video-quiz/answer",
+                        json={"run_id": started["run_id"], "question_id": item["id"],
+                              "text": "на этапе Ви/бриф/исследования дыхательной системы"})
+            response = client.post("/api/video-quiz/finish", json={"run_id": started["run_id"]})
+    finally:
+        sqlalchemy.orm.Session.commit = original
+
+    assert response.status_code == 200, "завершение упало — учащийся увидит «Ошибку 500»"
+    assert rejected["n"] >= 1, "длинный разбор должен был упереться в узкое поле"

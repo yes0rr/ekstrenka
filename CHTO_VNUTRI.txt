@@ -1,16 +1,21 @@
-Обновление v42 (30.11.2026) - только изменённые файлы.
+Обновление v43 (30.11.2026) - только изменённые файлы.
 
-Распаковать в /opt/ispytaniya с заменой, затем по одной команде:
-    bash tools/fix_media_note.sh        (сам найдёт python сервиса и расширит media_note до TEXT)
-    bash tools/doctor.py  ->  python3 tools/doctor.py   (отчёт: база, поля, логи, сухой прогон)
+Распаковать в /opt/ispytaniya С ЗАМЕНОЙ (7 файлов в backend/ и frontend/ важны),
+затем одна команда:
+    systemctl restart ispytaniya
 
-Что нового против v41:
-  backend/app/config.py     dotenv обязателен только приложению; комментарии в .env больше не ломают int()
-  .env / .env.example       комментарий вынесен на отдельную строку (MAX_VIDEO_SESSIONS=1  # ... роняло старт)
-  tools/doctor.py           находит службу, показывает её python и модули, читает .env сам
-  tools/fix_media_note.sh   расширение media_note одной командой, без psql и без печати пароля
-  tools/fix_media_note.sql  тот же ALTER для psql, если удобнее им
-  backend/app/models.py     media_note -> TEXT
-  backend/app/routers/videoquiz.py  повтор передачи результата, порядок вопросов
-  frontend/*                «Тесты» и «Изменения тестов», ограничение ручного балла
+Больше НИЧЕГО делать не нужно: при старте приложение само расширит поле
+attempts.media_note до TEXT (это и была причина «Ошибки 500»). psql и скрипты
+не требуются. Если прав на ALTER нет - завершение теста всё равно пройдёт,
+просто в «Результатах» будет краткая запись вместо полного разбора.
+
+Что внутри:
+  backend/app/db.py                  сам расширяет media_note до TEXT при старте
+  backend/app/routers/videoquiz.py   короткая запись результата, если длинная не влезла
+  backend/app/models.py              media_note -> TEXT
+  backend/app/config.py              версия 43
+  .env, .env.example                 комментарии отделены от значений
+  tools/fix_media_note.sh            (необязательно) ручное расширение поля
+  tools/doctor.py                    (необязательно) отчёт: база, поля, логи, сухой прогон
+  frontend/*                         «Тесты», «Изменения тестов», ограничение ручного балла
   backend/tests/*, versions/VERSIONS.md
