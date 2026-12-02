@@ -227,12 +227,6 @@
     head.appendChild(el('span', 'quiz-title', item.test_title || ''));
     card.appendChild(head);
 
-    /* Видео пока нет: пустое окно на месте будущего фрагмента */
-    const frame = el('div', 'quiz-video quiz-video-empty');
-    frame.appendChild(el('div', 'quiz-video-placeholder',
-      t('Видео к этому вопросу появится позже')));
-    card.appendChild(frame);
-
     card.appendChild(el('p', 'quiz-question', item.text));
 
     const box = el('div', 'quiz-free');

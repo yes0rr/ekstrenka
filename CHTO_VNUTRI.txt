@@ -1,21 +1,18 @@
-Обновление v43 (30.11.2026) - только изменённые файлы.
+Обновление v44 (02.12.2026) - изменённые файлы.
 
-Распаковать в /opt/ispytaniya С ЗАМЕНОЙ (7 файлов в backend/ и frontend/ важны),
-затем одна команда:
-    systemctl restart ispytaniya
-
-Больше НИЧЕГО делать не нужно: при старте приложение само расширит поле
-attempts.media_note до TEXT (это и была причина «Ошибки 500»). psql и скрипты
-не требуются. Если прав на ALTER нет - завершение теста всё равно пройдёт,
-просто в «Результатах» будет краткая запись вместо полного разбора.
+1) Распаковать в /opt/ispytaniya с заменой
+2) systemctl restart ispytaniya
+3) Положить видео с преподавателем:  /opt/ispytaniya/frontend/media/training/algoritm.mp4
+   (имя файла именно algoritm.mp4; появится в «Обучение» -> «Смотреть видео»)
 
 Что внутри:
-  backend/app/db.py                  сам расширяет media_note до TEXT при старте
-  backend/app/routers/videoquiz.py   короткая запись результата, если длинная не влезла
-  backend/app/models.py              media_note -> TEXT
-  backend/app/config.py              версия 43
-  .env, .env.example                 комментарии отделены от значений
-  tools/fix_media_note.sh            (необязательно) ручное расширение поля
-  tools/doctor.py                    (необязательно) отчёт: база, поля, логи, сухой прогон
-  frontend/*                         «Тесты», «Изменения тестов», ограничение ручного балла
-  backend/tests/*, versions/VERSIONS.md
+  backend/app/quizbank.py                 шкала баллов 1 / 0,5 / 0 и оценка 90/80/70
+  backend/app/routers/videoquiz.py        API /api/video-quiz/answer-balls
+  backend/app/routers/pages.py            страница /training/algoritm
+  backend/app/db.py, models.py            media_note -> TEXT (лечит «Ошибку 500»)
+  frontend/html/teacher_results.html      блок «По каким баллам считается»
+  frontend/html/training.html             карточка «Видео с преподавателем»
+  frontend/html/training_algorithm.html   страница с плеером
+  frontend/js/video_quiz.js               убраны плашки под видео в «Тестах»
+  frontend/media/training/README.txt      куда класть видео
+  tools/*, tests/*, versions/*            инструменты, тесты, история версий

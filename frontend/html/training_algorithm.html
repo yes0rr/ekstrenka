@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Видео с алгоритмом · Экстренка{% endblock %}
+{% block content %}
+<div class="panel-head">
+  <div>
+    <h1>Алгоритм выполнения станции</h1>
+    <p class="muted">
+      Видео с преподавателем: он объясняет и показывает порядок действий на станции.
+      Сначала посмотрите видео, затем проходите тесты — вопросы идут по тому же алгоритму.
+    </p>
+  </div>
+  <a class="btn ghost" href="/training">К обучению</a>
+</div>
+
+<div class="panel">
+  <video id="algoVideo" controls preload="metadata" playsinline
+         style="width:100%;max-height:70vh;border-radius:12px;background:#000">
+    <source src="/static/media/training/algoritm.mp4" type="video/mp4">
+    Ваш браузер не умеет показывать видео —
+    <a href="/static/media/training/algoritm.mp4">скачайте файл</a>.
+  </video>
+  <p class="muted small" style="margin:10px 0 0">
+    Если видео не запускается, файл можно открыть напрямую:
+    <a href="/static/media/training/algoritm.mp4">algoritm.mp4</a>.
+    Видео ещё не загружено? Тогда плеер пустой — файл `algoritm.mp4` кладётся
+    в папку `frontend/media/training/` на сервере, после этого страница сразу его покажет.
+  </p>
+</div>
+
+<div class="panel" style="margin-top:16px">
+  <h3 style="margin-top:0">Порядок действий (по паспорту станции)</h3>
+  <ol class="muted small" style="margin:0;padding-left:18px;line-height:1.8">
+    <li>Оценка сознания и дыхания, вызов помощи.</li>
+    <li>Пульсоксиметрия, ЭКГ, измерение АД и глюкозы.</li>
+    <li>Обеспечение проходимости дыхательных путей, кислород.</li>
+    <li>Вызов СМП, при остановке кровообращения — АНД и разряд.</li>
+    <li>Вентиляция 30:2, контроль эффективности, передача бригаде.</li>
+  </ol>
+  <p class="muted small" style="margin:12px 0 0">
+    Вопросы тестов идут по этим шагам: сначала этап предположения, затем данные,
+    подтверждение диагноза и дифдиагностика.
+  </p>
+</div>
+{% endblock %}

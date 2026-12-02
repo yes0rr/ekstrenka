@@ -6,6 +6,16 @@
   <span class="muted small">Показаны результаты всех учащихся (обучение и зачёт). Оценка = алгоритм (авто) + ручной ввод</span>
 </div>
 
+<div class="panel" style="margin-bottom:12px">
+  <h3 style="margin:0 0 8px">По каким баллам считается</h3>
+  <ul class="muted small" style="margin:0;padding-left:18px;line-height:1.7">
+    <li><b>За один вопрос:</b> верно — <b>1</b> балл, «принято, но сказано не всё» — <b>0,5</b>, неверно — <b>0</b>.</li>
+    <li><b>Итог:</b> сумма баллов ÷ число вопросов × 100 %. Пример: 3,5 из 5 → <b>70 %</b>.</li>
+    <li><b>Оценка:</b> от 90 % — отлично (5), от 80 % — хорошо (4), от 70 % — удовлетворительно (3), ниже 70 % — не сдано.</li>
+    <li><b>Ручной балл</b> в строке — по той же шкале: от 0 до числа вопросов (у БОС — до 5).</li>
+  </ul>
+</div>
+
 <div class="panel">
   {% if attempts %}
   <table class="responsive-table table-results">
@@ -42,7 +52,7 @@
           <form onsubmit="return saveManual(event, {{ a.id }})" class="btn-row">
             <input type="number" step="0.5" min="0" max="{{ a.max_score }}" name="score"
                    value="{{ a.manual_score if a.manual_score is not none else '' }}"
-                   style="width:78px" placeholder="балл" title="Ручной балл: от 0 до {{ a.max_score }}">
+                   style="width:78px" placeholder="балл" title="Ручной балл: от 0 до {{ a.max_score }} (1 балл за верный ответ, 0,5 за частичный)">
             <input type="text" name="comment" value="{{ a.teacher_comment or '' }}" placeholder="комментарий" maxlength="300" style="width:100%;max-width:190px">
             <button class="btn ghost small">Сохранить</button>
           </form>
@@ -58,6 +68,6 @@
 
 {% endblock %}
 {% block scripts %}
-<script src="/static/js/api.js?v=44"></script>
-<script src="/static/js/results.js?v=44"></script>
+<script src="/static/js/api.js?v=45"></script>
+<script src="/static/js/results.js?v=45"></script>
 {% endblock %}
