@@ -551,6 +551,24 @@ def _retry_hand_over(db: Session, run: VideoQuizRun, summary: dict) -> int | Non
         return None
 
 
+@router.get("/answer-balls")
+def answer_balls(user: User = Depends(_student)) -> dict:
+    """Сколько баллов даётся за ответ — чтобы преподаватель и учащийся видели одно и то же.
+
+    Правило одно на весь банк: «верно» = 1 балл, «принято, но сказано не всё» = 0,5 балла,
+    «неверно» = 0. Итог = сумма / число вопросов × 100 %; зачёт от 70 %.
+    """
+    from ..quizbank import BALLS_PER_ANSWER, MARKS, PASS_PERCENT
+
+    return {
+        "per_answer": BALLS_PER_ANSWER,      # {"correct": 1.0, "partial": 0.5, "wrong": 0.0}
+        "scale": MARKS,                      # от 90 отлично, от 80 хорошо, от 70 удовл.
+        "pass_percent": PASS_PERCENT,        # 70
+        "rule": "Балл за вопрос: верно 1, частично 0,5, неверно 0. "
+                "Итог = сумма баллов ÷ число вопросов × 100 %.",
+    }
+
+
 @router.get("/results")
 def results(db: Session = Depends(get_db), user: User = Depends(_student)) -> dict:
     """История: только завершённые попытки, по одной строке на заход."""

@@ -279,6 +279,18 @@ def _q(qid, test, section, scenario, ru, en, ref_ru, ref_en, keys, exp_ru, exp_e
                     criteria=tuple(criteria))
 
 
+# ------------------------- оценочная шкала (одна на весь банк) -------------------------
+# Балл за один вопрос: «верно» 1, «принято, но сказано не всё» 0,5, «неверно» 0.
+# Итог = сумма баллов ÷ число вопросов × 100 %; зачёт от 70 %.
+BALLS_PER_ANSWER = {"correct": 1.0, "partial": 0.5, "wrong": 0.0}
+PASS_PERCENT = 70
+MARKS = [
+    {"from": 90, "mark": "отлично", "short": "5"},
+    {"from": 80, "mark": "хорошо", "short": "4"},
+    {"from": 70, "mark": "удовлетворительно", "short": "3"},
+    {"from": 0, "mark": "не сдано", "short": "2"},
+]
+
 _QUESTIONS: list[Question] = []
 _qid = 0
 

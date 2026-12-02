@@ -256,6 +256,12 @@ def emergency_help_instruction(request: Request, user: User | None = Depends(get
 
 
 # ----------------------------- обучение / тренировочный режим -----------------------------
+@router.get("/training/algoritm")
+def training_algorithm(request: Request, user: User | None = Depends(get_current_user)):
+    """Видео с разбором алгоритма станции: преподаватель объясняет и показывает порядок действий."""
+    return render(request, "training_algorithm.html", user)
+
+
 @router.get("/training")
 def training_page(request: Request, db: Session = Depends(get_db),
                   user: User | None = Depends(get_current_user)):
